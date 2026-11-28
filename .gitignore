@@ -1,0 +1,6 @@
+# Downloaded and generated data: rebuild it by running the notebooks in order
+data/
+.venv/
+.ipynb_checkpoints/
+__pycache__/
+.DS_Store
