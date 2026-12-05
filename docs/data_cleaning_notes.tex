@@ -1,0 +1,207 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[textwidth=5in,top=1.15in,bottom=1.3in]{geometry}
+\usepackage{libertinus}
+\usepackage{microtype}
+\linespread{1.04}
+\frenchspacing
+\widowpenalty=10000 \clubpenalty=10000
+\raggedbottom
+
+\usepackage{titlesec}
+\titleformat{\section}{\normalfont\large\bfseries\raggedright}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.7\baselineskip}{0.45\baselineskip}
+\setcounter{secnumdepth}{0}
+
+\usepackage{booktabs,siunitx,array}
+\sisetup{group-separator={,},group-minimum-digits=4}
+\usepackage[font=small,labelfont=bf,labelsep=period,
+            justification=raggedright,singlelinecheck=false]{caption}
+\captionsetup[table]{position=top,skip=5pt}
+
+\usepackage{enumitem}
+\setlist{itemsep=0.15\baselineskip,topsep=0.4\baselineskip,parsep=0pt}
+
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdftitle={Notes on the data cleaning},
+  pdfauthor={Joshua Wang},
+  pdflang={en-CA},
+  pdfdisplaydoctitle=true}
+
+\newcommand{\doctitle}[3]{%
+  {\noindent\raggedright\LARGE\bfseries #1\par}%
+  \vspace{0.5\baselineskip}%
+  {\noindent #2\hfill #3\par}%
+  \vspace{1.6\baselineskip}}
+\newcommand{\f}[1]{\texttt{#1}}
+
+\begin{document}
+
+\doctitle{Notes on the data cleaning}{Joshua Wang}{4 December 2026}
+
+\noindent Three tables are now clean and sit on one shared grid: where it burned,
+what the weather was at each station, and what the forest looked like before each
+fire season. All of them cover the eleven fire seasons from 2015 to 2025, a season
+being 1~April to 31~October, on a grid of 259,933 cells of 2~km that is small
+enough to describe local vegetation and large enough to keep the tables manageable.
+Nothing is modelled yet. Two steps remain before modelling, which are estimating
+the weather at every cell from the stations and joining the three tables.
+
+Two things should be said before anything else, because both change what we wrote
+in the proposal. The first is that the weather does not come from the CWFIS maps
+that the proposal names. Their Fire Weather Index maps begin on 1~January 2018 and
+their temperature, humidity, wind and precipitation maps on 1~January 2024, so they
+cannot cover training seasons that start in 2015, and we used the BC Wildfire
+Service's own weather stations for every year. The data section of the proposal has
+to be changed to say so. The second is that the research question speaks of daily
+fire weather, while the fire perimeters carry no burn date, so the outcome is one
+value per cell per season rather than per day. How the daily weather is summarised
+over a season (a mean, a high percentile, or a count of days above some threshold)
+is not decided, and it is the main design question we have left.
+
+\section{What each notebook produced}
+
+\begin{table}[h]
+\caption{What went into each notebook and what came out. The fire and weather data are from the BC Wildfire Service, and the vegetation data from the Vegetation Resources Inventory.}
+\begin{tabular}{@{}l l l S[table-format=7.0] S[table-format=7.0]@{}}
+\toprule
+Notebook & Source & Counted in & {Before} & {After} \\
+\midrule
+01 Fire       & fire perimeters            & fires        & 4187    & 4118 \\
+02 Weather    & hourly station files       & station-days & 613660  & 501925 \\
+03 Vegetation & nine yearly files & cell-seasons & 2859263 & 2859263 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The fire notebook writes the fraction of each cell that burned in each season. It
+drops 68 fires lit outside the fire season (1,492~ha) and cuts every perimeter at
+the provincial boundary, which takes the mapped area from 9.66 to 8.75 million ha.
+The weather notebook writes one row of fire weather per station per day; the number
+of stations falls from 424 to 313, with 228 to 266 reporting in any one year. The
+vegetation notebook writes the leading species, stand age and crown closure of
+every cell before every season.
+
+\section{Burned area by season}
+
+\begin{table}[h]
+\caption{Burned area and burned cells. Seasons below the inner rule are the test seasons.}
+\begin{tabular}{@{}l S[table-format=4.0] S[table-format=1.2] S[table-format=1.2]@{}}
+\toprule
+Season & {Burned (thousand ha)} & {Cells with any burn (\%)} & {Cells half burned (\%)} \\
+\midrule
+2015 & 278  & 0.64 & 0.24 \\
+2016 & 98   & 0.26 & 0.08 \\
+2017 & 1222 & 1.75 & 1.15 \\
+2018 & 1350 & 2.31 & 1.25 \\
+2019 & 22   & 0.12 & 0.02 \\
+2020 & 14   & 0.08 & 0.01 \\
+2021 & 863  & 1.54 & 0.80 \\
+2022 & 124  & 0.40 & 0.10 \\
+\midrule
+2023 & 3022 & 4.45 & 2.86 \\
+2024 & 909  & 1.55 & 0.85 \\
+2025 & 847  & 1.31 & 0.80 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A burned cell is rare in every season, which is why we report PR-AUC beside
+ROC-AUC. The three test seasons also burned more than the eight training seasons
+together, 4.78 against 3.97 million ha, so the models are tested on more extreme
+years than the ones they learn from. The table is the reason the notebook stores a
+fraction rather than a yes or a no: whether ``burned'' means any part of the cell or
+at least half of it changes the counts a great deal, and that is a modelling choice.
+
+\section{The vegetation file for each season}
+
+This is the choice most worth defending, because a mistake here would let the
+model see the answer. Each fire season is described by the newest inventory file
+that does not yet contain that season's fires. We did not trust the date a file
+states and read instead which fires each file already records: the 2017 file is
+dated 1~January 2017 and still contains 882,000~ha of fires from the summer of
+2017. The rule gives season $Y$ the file of year $Y-1$, except that 2015, 2016 and
+2017 all use the 2016 file. Had the 2023 season been given the next file, the model
+would have been shown 2.8 million ha of the fires it is supposed to predict. The
+notebook prints, for every season, how much of that season's fire the chosen file
+contains, and it is 4~ha for 2015 and zero for the rest.
+
+\section{Other cleaning choices}
+
+Twelve fires burned through a winter, so they ignited in one year and are filed
+under a later one. They hold 8\% of the burned area, most of it in Nogah Creek
+(508,473~ha, filed under 2024) and Shush Creek (280,461~ha, filed under 2025),
+both lit in 2023. The perimeters cannot say which part burned in which year, so
+these fires are flagged rather than corrected, and a separate column holds their
+area so that the models can be run with and without them.
+
+About 908,000~ha of mapped fire lies outside British Columbia and is cut away. One
+fire alone, G90288 in 2023, goes from 768,915 to 290,073~ha.
+
+Faulty weather readings are set to missing by six rules, and the notebook shows
+the evidence for each. A station-day is then kept only if it has all five
+predictors, and a station-year only if it has at least 60 such days.
+
+\begin{table}[h]
+\caption{Rules for faulty weather readings, with the number of readings each one removes.}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{3.55in} r@{}}
+\toprule
+Rule & A reading is set to missing when & {Readings} \\
+\midrule
+A & relative humidity is outside 5 to 100\% & 7,397 \\
+B & precipitation is outside 0 to 500~mm in a day (the Canadian record is 489~mm) & 13 \\
+C & temperature is more than 20\,\textdegree C from that day's median over all stations & 392 \\
+D & temperature is identical three or more days in a row, and C did not catch it & 1,013 \\
+E & the anemometer reports no wind on more than 90\% of days in the season & 1,486 \\
+F & the Initial Spread Index is above 100 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{How the cleaning was checked}
+
+The fire perimeters were compared with a second record, the incident reports.
+Yearly burned area agrees within 3\% in seven of the eleven years, and the four
+larger gaps trace to named causes: fires that merged, fires that cross the border,
+and Patry Creek, which is filed under 2023 in one record and 2024 in the other.
+Three in four reported fires have no polygon at all, but 98\% of those are under
+1~ha, and the area truly missing is at most 1.4\% of a year's total.
+
+The grid covers 1,039,732~km\textsuperscript{2} against 1,039,746~km\textsuperscript{2}
+for the boundary polygon. In all nine vegetation files the gridded area matches the
+polygon area within 0.001\%. For the weather, the hottest readings that survive the
+rules are almost all from the heat dome of late June 2021, so the rules keep real
+extremes.
+
+\section{Limitations}
+
+\begin{itemize}
+  \item Weather is known only at stations. The typical cell is about 33~km from the
+        nearest one, and one cell in ten is about 100~km or more away.
+  \item April is thin: 38\% of April station-days have a Fire Weather Index, since
+        each station starts it once the snow has gone.
+  \item Vegetation for the 2016 and 2017 seasons is out of date. Their file stops at
+        the 2014 fires, so stands burned in 2015 and 2016 still look unburned.
+  \item The inventory barely records the 2015 fires: at most 16,000~ha in any file,
+        against about 280,000~ha in the perimeters.
+  \item The inventory was revised between the 2018 and 2019 files. Average stand age
+        falls from 142.8 to 133.9 years and treed area rises by about
+        16,400~km\textsuperscript{2} in one step, inside the training period.
+  \item Sea and bare cells are still in the grid. 4.4\% of cells have no inventory,
+        5.5\% are at least half water, and 72.6\% are at least half forest stands.
+\end{itemize}
+
+\section{Still to decide}
+
+Besides the question of daily weather and a seasonal outcome, three things are
+open: how to estimate weather at a cell from stations tens of kilometres away,
+where to set the threshold for calling a cell burned and which cells to keep, and
+what to do about the inventory revision between the 2018 and 2019 files.
+
+Everything is in our private GitHub repository under \f{notebooks/}, each notebook
+with a PDF copy. Each notebook downloads its own raw data, so anyone on the team can rerun
+them in order; the weather notebook downloads about 2.4~GB, and the vegetation
+notebook needs roughly 100~GB of disk and about 45 minutes.
+
+\end{document}
