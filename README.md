@@ -12,6 +12,7 @@ Run them in order. Each one downloads its own raw data into `data/raw/` and writ
 |---|---|---|
 | `01_fire_perimeters` | Fire perimeters → fraction of each 2 km cell burned, per fire season | `burned_cell_year`, `grid_cells`, `fire_perimeters_clean` |
 | `02_weather_stations` | Hourly weather station data → clean daily fire weather per station | `weather_station_daily`, `weather_stations` |
+| `03_vegetation` | Yearly Vegetation Resources Inventory files → leading species, stand age and crown closure of each cell before each fire season | `vegetation_cell_year` |
 
 Every step in a notebook says what it does and why, runs the code, and prints the counts before and after. Each notebook ends with a table of all its steps, a description of its output columns, and its known limitations.
 
@@ -23,11 +24,10 @@ Python 3.12, then:
 pip install -r requirements.txt
 ```
 
-Notebook 02 downloads about 2.4 GB.
+Notebook 02 downloads about 2.4 GB. Notebook 03 needs roughly 100 GB of free disk and about 45 minutes.
 
 ## Still to do
 
-- Vegetation: clean the BC Vegetation Resources Inventory (notebook 03).
 - Estimate weather for each grid cell from the stations.
 - Model A (weather only) and Model B (weather and vegetation).
 
